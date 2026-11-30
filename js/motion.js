@@ -35,6 +35,19 @@ window.Motion = (function () {
           span.textContent = part;
           frag.appendChild(span);
         });
+      } else if (node.nodeType === 1 && node.dataset && node.dataset.splitInto) {
+        // 带标记的片段：拆成逐字，每个字继承这个标记名（荧光笔用）
+        var extra = node.dataset.splitInto;
+        var inner = node.textContent;
+        for (var c = 0; c < inner.length; c++) {
+          var ch = inner.charAt(c);
+          if (!ch) continue;
+          var mspan = document.createElement('span');
+          mspan.className = 'word ' + extra;
+          mspan.style.setProperty('--i', idx++);
+          mspan.textContent = ch;
+          frag.appendChild(mspan);
+        }
       } else if (node.nodeName === 'BR') {
         frag.appendChild(document.createElement('br'));
       } else {

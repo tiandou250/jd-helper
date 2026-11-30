@@ -391,3 +391,7 @@ html.is-static .screen--compose .compose__foot {
 html.is-static .compose__rule::after {
   display: none;
 }
+
+html.is-static .word.marker {
+  background-size: 100% 0.62em !important;
+}

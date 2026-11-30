@@ -1,68 +1,98 @@
 /* ============================================================
-   mock · demo data + fake streaming (preview build)
+   mock · 演示数据（?demo=result / share / history 用）
+   结构与 Parts.normalize 的输出一致
    ============================================================ */
 window.Mock = (function () {
-  var SAMPLE_JDS = [
-    '例如：3 年内容运营经验，具备闭环思维，对数据敏感……',
-    '例如：独立负责小红书账号从 0 到 3 万粉，能自己看数据……',
-    '例如：抗压能力强，能适应快节奏，接受弹性工作……'
-  ];
 
-  var STAGES = [
-    { at: 0.0, text: '正在读这份 JD' },
-    { at: 0.18, text: '正在找出真正卡人的条件' },
-    { at: 0.38, text: '正在翻译黑话' },
-    { at: 0.58, text: '正在推测面试会怎么问' },
-    { at: 0.78, text: '正在对照你的简历' },
-    { at: 0.94, text: '正在收尾' }
-  ];
-
-  var STREAM_LINES = [
-    '这份 JD 写了 9 条要求，但真正卡人的只有两条：3 年经验和本科学历。',
-    '剩下 7 条里有 4 条是黑话，说了等于没说——比如"闭环思维"，实际意思是"没人带你，自己跑完"。',
-    '值得注意的是它反复提"独立"和"自己"，说明这个岗位没人给你排期，团队可能很薄。'
-  ];
-
-  function stream(onChunk, onStage, onDone) {
-    var full = STREAM_LINES.join('\n');
-    var i = 0;
-    var stageIdx = -1;
-    var total = full.length;
-
-    var timer = setInterval(function () {
-      var step = 1 + Math.floor(Math.random() * 3);
-      i = Math.min(total, i + step);
-      var ratio = i / total;
-
-      if (onStage) {
-        var next = -1;
-        for (var s = 0; s < STAGES.length; s++) {
-          if (ratio >= STAGES[s].at) next = s;
-        }
-        if (next !== stageIdx) {
-          stageIdx = next;
-          onStage(STAGES[next].text, Math.round(ratio * 100));
-        }
+  var DATA = {
+    role: '内容运营',
+    company: '某消费品牌 · 上海 · 15–20K',
+    truth: '招的不是写文案的人，是能自己定选题、自己看数据、自己把账号做起来的人——团队里没人会带你。',
+    highlight: '自己把账号做起来的人',
+    tags: [
+      { t: '一人多岗', w: true },
+      { t: '要背增长', w: false },
+      { t: '无人带教', w: true },
+      { t: '内容加投放', w: false }
+    ],
+    gates: [
+      {
+        t: '3 年以上内容运营经验',
+        n: '写的是「以上」不是「优先」，还排在第 1 条，简历筛会直接卡年限。',
+        flag: 'block'
+      },
+      {
+        t: '本科及以上学历',
+        n: '放在任职要求首条，说明 HR 有硬标准，专科基本进不了面。',
+        flag: 'block'
+      },
+      {
+        t: '熟悉小红书 / 抖音生态',
+        n: '没写年限也没写必须，说明能入职后补，但面试一定会追问账号数据。',
+        flag: 'ok'
       }
-
-      if (onChunk) onChunk(full.slice(0, i));
-
-      if (i >= total) {
-        clearInterval(timer);
-        setTimeout(function () {
-          if (onDone) onDone(full);
-        }, 480);
+    ],
+    jargon: [
+      {
+        raw: '具备闭环思维',
+        plain: '从选题到复盘全是你一个人，没人派活也没人帮你收尾。',
+        em: '全是你一个人'
+      },
+      {
+        raw: '对数据敏感，能通过数据驱动优化',
+        plain: '每天自己拉数据，指标掉了要能说出为什么，而不是等周报。',
+        em: '要能说出为什么'
+      },
+      {
+        raw: '抗压能力强，能适应快节奏',
+        plain: '大概率要加班，而且没有标准答案，节奏由老板拍。',
+        em: '没有标准答案'
+      },
+      {
+        raw: '优秀的跨部门协作能力',
+        plain: '设计和投放不归你管，但你要自己去催，没有 PM 帮你排优先级。',
+        em: '自己去催'
+      },
+      {
+        raw: '有从 0 到 1 孵化账号经验者优先',
+        plain: '公司这个号现在基本是空的，你进来第一件事是从零起号。',
+        em: '从零起号'
       }
-    }, 26);
-
-    return function cancel() {
-      clearInterval(timer);
-    };
-  }
-
-  return {
-    SAMPLE_JDS: SAMPLE_JDS,
-    STAGES: STAGES,
-    stream: stream
+    ],
+    interview: [
+      {
+        q: '讲一个你自己从 0 做起来的账号，卡在哪一步？',
+        a: '这题在验证「闭环」是不是真的。别讲流程，讲一个具体决策：数据掉了你怀疑什么、怎么排除、最后改了什么。面试官要的是判断路径，不是执行清单。',
+        hot: true
+      },
+      {
+        q: '某条内容数据不好，你先看哪几个指标？',
+        a: '考拆解顺序。按曝光、点击率、完播或停留、互动、转化逐层排，先说怎么判断是「没推出去」还是「推出去没人点」，结尾补一个你真实遇到的例子。',
+        hot: false
+      },
+      {
+        q: '没人给你选题的时候，你怎么找？',
+        a: '在测自驱力。给一套可复用的路径：竞品拆解、评论区挖需求、平台热点、内部数据反推，然后说清你怎么排优先级、怎么判断「值得做」。',
+        hot: false
+      },
+      {
+        q: '你怎么理解「对数据敏感」？',
+        a: '别答「我喜欢看数据」。答「我能从异常里提出假设并验证」：某个指标掉 30%，你先怀疑什么、怎么排除、最后改了什么。',
+        hot: false
+      }
+    ],
+    match: {
+      score: 72,
+      verdict: '差一口气，值得投',
+      note: '硬门槛都过了，差的是「独立背过指标」这一条。你带过项目但没直接对营收负责，面试时要把这段讲成你的责任。',
+      gaps: [
+        { t: '内容策划与执行 3 年', tag: '已具备', ok: true },
+        { t: '小红书 0 到 3 万粉', tag: '已具备', ok: true },
+        { t: '直接背过营收指标', tag: '可包装', ok: false },
+        { t: '抖音平台实操', tag: '两周能补', ok: false }
+      ]
+    }
   };
+
+  return { DATA: DATA };
 })();

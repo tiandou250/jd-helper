@@ -7,16 +7,29 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  var MODELS = {
-    deepseek: 'deepseek-chat',
-    siliconflow: 'Qwen/Qwen2.5-72B-Instruct',
-    dashscope: 'qwen-plus',
-    moonshot: 'moonshot-v1-32k',
-    openrouter: 'anthropic/claude-3.5-sonnet'
-  };
+  var PROVIDERS = window.API.PROVIDERS;
 
-  var state = { busy: false, resume: '', provider: 'deepseek', lastJd: '' };
+  var state = {
+    busy: false,
+    resume: '',
+    provider: 'deepseek',
+    lastJd: '',
+    lastData: null,
+    abort: null
+  };
   var params = new URLSearchParams(location.search);
+
+  /* 本地开发时自动加载被 gitignore 的密钥文件；线上不会请求它 */
+  (function loadLocalKey() {
+    var h = location.hostname;
+    var dev = location.protocol === 'file:' || h === '127.0.0.1' || h === 'localhost' || h === '';
+    if (!dev || params.has('nokey')) return;
+    if (S.getConfig().apiKey) return; // 已有保存的 key 就不加载
+    var s = document.createElement('script');
+    s.src = 'js/local-key.js';
+    s.onerror = function () {};
+    document.head.appendChild(s);
+  })();
 
   /* ---------------- boot ---------------- */
   function boot() {
@@ -51,7 +64,6 @@
       return;
     }
 
-    // setInterval 而不是 rAF：后台标签页和低端设备上 rAF 会被节流甚至暂停
     var step = 100 / (DUR / 16);
     var v = 0;
     var timer = setInterval(function () {
@@ -160,88 +172,261 @@
     }
   }
 
-  function initUpload() {
-    var btn = $('#btnResume');
-    var file = $('#fileResume');
-    var host = $('#resumeTag');
+  /* ---------------- resume dialog ---------------- */
+  function openResume() {
+    var ta = $('#resumeText');
+    if (ta) ta.value = state.resume || '';
+    syncResumeCount();
+    $('#resumeScrim').classList.add('is-open');
+    $('#resumeDlg').classList.add('is-open');
+    setTimeout(function () { if (ta) ta.focus(); }, 260);
+  }
 
-    if (btn && file) btn.addEventListener('click', function () { file.click(); });
+  function closeResume() {
+    $('#resumeScrim').classList.remove('is-open');
+    $('#resumeDlg').classList.remove('is-open');
+  }
 
-    if (file) {
-      file.addEventListener('change', function () {
-        var f = file.files && file.files[0];
-        if (!f) return;
-        var name = f.name;
-        var ext = (name.split('.').pop() || '').toLowerCase();
+  function syncResumeCount() {
+    var ta = $('#resumeText');
+    var c = $('#resumeCount');
+    if (!ta || !c) return;
+    var n = ta.value.replace(/\s/g, '').length;
+    c.textContent = n ? n.toLocaleString() + ' 字' : '';
+  }
 
-        host.hidden = false;
-        host.innerHTML = '<span class="file-chip"><svg width="13" height="13"><use href="#i-doc"/></svg>' +
-          '<b>' + name + '</b><span style="opacity:.6">' + Math.round(f.size / 1024) + ' KB</span></span>';
+  function initResume() {
+    $('#btnResume').addEventListener('click', openResume);
+    $('#btnCloseResume').addEventListener('click', closeResume);
+    $('#resumeScrim').addEventListener('click', closeResume);
 
-        if (ext === 'txt' || ext === 'md') {
-          var reader = new FileReader();
-          reader.onload = function () {
-            state.resume = String(reader.result || '');
-            S.saveResume(state.resume);
-            M.toast('简历已读入 ' + state.resume.length + ' 字');
-          };
-          reader.readAsText(f);
-        } else {
-          state.resume = '[文件] ' + name;
-          M.toast('预览版只记录文件，正文解析在接入 API 版本');
-        }
-      });
-    }
+    $('#resumeText').addEventListener('input', syncResumeCount);
+
+    $('#btnSaveResume').addEventListener('click', function () {
+      var v = $('#resumeText').value.trim();
+      state.resume = v;
+      S.saveResume(v);
+      closeResume();
+      var hint = $('#composeHint');
+      M.toast(v ? '简历已存好，会一起算匹配度' : '简历已清空');
+      if (hint && !$('#jdInput').value.trim()) hint.textContent = '';
+    });
+
+    $('#btnPickFile').addEventListener('click', function () { $('#fileResume').click(); });
+
+    $('#fileResume').addEventListener('change', function () {
+      var f = this.files && this.files[0];
+      if (!f) return;
+      var ext = (f.name.split('.').pop() || '').toLowerCase();
+      if (ext === 'txt' || ext === 'md') {
+        var reader = new FileReader();
+        reader.onload = function () {
+          $('#resumeText').value = String(reader.result || '').slice(0, 8000);
+          syncResumeCount();
+          M.toast('已读入 ' + f.name);
+        };
+        reader.readAsText(f);
+      } else {
+        M.toast('PDF / Word 抽不出文字，直接把简历内容粘进来更准');
+      }
+      this.value = '';
+    });
+  }
+
+  /* ---------------- reading screen ---------------- */
+  function setStatus(text, pct) {
+    var s = $('#readingStatus');
+    var p = $('#readingPct');
+    var r = $('#readingRule');
+    if (s) s.textContent = text;
+    if (p !== undefined) p.textContent = p;
+    if (r && pct !== undefined) r.style.width = pct + '%';
+  }
+
+  function pushStep(html) {
+    var host = $('#streamOut');
+    if (!host) return null;
+    var d = document.createElement('div');
+    d.className = 'logline';
+    d.innerHTML = '<span class="logline__mark"></span><span class="logline__t">' + html + '</span>';
+    host.appendChild(d);
+    return d;
+  }
+
+  function clearStream() {
+    var host = $('#streamOut');
+    if (host) host.innerHTML = '';
   }
 
   /* ---------------- flow ---------------- */
+  var SAMPLE_JD = [
+    '岗位职责：',
+    '1. 负责小红书、抖音等平台账号的内容策划与运营，独立完成选题、脚本、发布与复盘；',
+    '2. 通过数据分析优化内容策略，对账号增长指标负责；',
+    '3. 协同设计、开发完成活动落地。',
+    '',
+    '任职要求：',
+    '1. 3 年以上内容运营经验，本科及以上学历；',
+    '2. 具备闭环思维，抗压能力强，能适应快节奏；',
+    '3. 对数据敏感，能通过数据驱动优化；',
+    '4. 优秀的跨部门沟通能力；',
+    '5. 有从 0 到 1 孵化账号经验者优先。'
+  ].join('\n');
+
   function startReading() {
     if (state.busy) return;
+
     var input = $('#jdInput');
     var text = input ? input.value.trim() : '';
 
     if (!text) {
       if (input) {
-        input.value = '岗位职责：\n1. 负责小红书、抖音等平台的内容策划与运营，独立完成选题、脚本、发布与复盘；\n2. 通过数据分析优化内容策略，对账号增长指标负责；\n3. 协同设计、开发完成活动落地。\n\n任职要求：\n1. 3 年以上内容运营经验，本科及以上学历；\n2. 具备闭环思维，抗压能力强，能适应快节奏；\n3. 对数据敏感，能通过数据驱动优化；\n4. 优秀的跨部门沟通能力。';
+        input.value = SAMPLE_JD;
         var h = $('#composeHint');
         if (h) h.textContent = input.value.replace(/\s/g, '').length + ' 字';
       }
-      M.toast('先用示例试一下');
+      text = SAMPLE_JD;
+      M.toast('输入框是空的，先用示例试');
+    }
+
+    var cfg = S.getConfig();
+    var key = window.API.resolveKey(cfg);
+    if (!key) {
+      M.toast('先填一个 API Key');
+      openSheet();
+      return;
     }
 
     state.busy = true;
     state.lastJd = text;
+    state.provider = cfg.provider || 'deepseek';
 
     var compose = $('#compose');
-    var reading = $('#reading');
-
     compose.classList.add('is-leaving');
     setTimeout(function () {
       compose.hidden = true;
       compose.classList.remove('is-leaving');
-      reading.hidden = false;
+      runAnalysis(key);
+    }, 320);
+  }
 
-      var streamEl = $('#streamOut');
-      var statusEl = $('#readingStatus');
-      var pctEl = $('#readingPct');
-      var rule = $('#readingRule');
+  function runAnalysis(key) {
+    var reading = $('#reading');
+    reading.hidden = false;
+    clearStream();
+    setStatus('正在读这份 JD', 3);
 
-      window.Mock.stream(
-        function (chunk) {
-          var safe = chunk.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-          streamEl.innerHTML = safe.replace(/\n/g, '<br>') + '<i class="stream-caret"></i>';
-        },
-        function (stageText, pct) {
-          if (statusEl) statusEl.textContent = stageText;
-          if (pctEl) pctEl.textContent = pct;
-          if (rule) rule.style.width = pct + '%';
-        },
-        function () {
-          if (streamEl) streamEl.innerHTML = streamEl.innerHTML.replace(/<i class="stream-caret"><\/i>/, '');
-          setTimeout(showResult, 520);
-        }
-      );
-    }, 340);
+    var built = window.Prompt.build(state.lastJd, state.resume);
+    var seen = { gates: 0, jargon: 0, qa: 0, match: false };
+    var chars = 0;
+
+    var head = pushStep('已读到 <b id="liveChars">0</b> 字');
+
+    function progress(full) {
+      chars = full.length;
+      var live = $('#liveChars');
+      if (live) live.textContent = chars.toLocaleString();
+      var pct = Math.min(92, Math.round(chars / 24));
+      setStatus('正在读这份 JD', pct);
+    }
+
+    function milestones(full) {
+      var g = window.Parts.list(full, 'gates');
+      if (g.done > seen.gates) {
+        seen.gates = g.done;
+        var blocks = (full.match(/"flag"\s*:\s*"block"/g) || []).length;
+        pushStep('找到 ' + g.done + ' 条硬门槛' + (blocks ? '，' + blocks + ' 条卡死' : ''));
+        setStatus('正在找真正卡人的条件', Math.min(92, Math.round(chars / 24)));
+      }
+      var j = window.Parts.list(full, 'jargon');
+      if (j.done > seen.jargon) {
+        seen.jargon = j.done;
+        pushStep('翻译了 ' + j.done + ' 条黑话');
+        setStatus('正在翻译黑话', Math.min(92, Math.round(chars / 24)));
+      }
+      var q = window.Parts.list(full, 'interview');
+      if (q.done > seen.qa) {
+        seen.qa = q.done;
+        pushStep('预测了 ' + q.done + ' 道面试题');
+        setStatus('正在推测面试会怎么问', Math.min(92, Math.round(chars / 24)));
+      }
+      if (!seen.match && window.Parts.has(full, 'match') && built.hasResume) {
+        seen.match = true;
+        pushStep('正在对照你的简历');
+        setStatus('正在对照你的简历', Math.min(92, Math.round(chars / 24)));
+      }
+    }
+
+    state.abort = new AbortController();
+
+    window.API.stream({
+      provider: state.provider,
+      key: key,
+      messages: built.messages,
+      signal: state.abort.signal,
+      onDelta: function (chunk, full) {
+        progress(full);
+        milestones(full);
+      }
+    }).then(function (fullText) {
+      var parsed;
+      try {
+        parsed = window.Parts.parse(fullText);
+      } catch (e) {
+        fail('模型这次没输出可用的 JSON，点重试再走一次');
+        return;
+      }
+      var d = window.Parts.normalize(parsed);
+      if (!d.truth || !d.gates.length) {
+        fail('这次解读不完整，重试一次通常就好');
+        return;
+      }
+
+      if (head) head.style.opacity = '1';
+      setStatus('读完了', 100);
+      state.lastData = d;
+      window.Render.fill(d);
+      setTimeout(showResult, 460);
+    }).catch(function (e) {
+      if (e && e.name === 'AbortError') return;
+      fail((e && e.message) || '出错了');
+    });
+  }
+
+  function fail(msg) {
+    state.busy = false;
+    setStatus('没读成', 0);
+    var host = $('#streamOut');
+    if (host) {
+      host.innerHTML =
+        '<div class="logline logline--err"><span class="logline__mark"></span>' +
+        '<span class="logline__t">' + window.Render.esc(msg) + '</span></div>' +
+        '<div class="logline__actions">' +
+        '<button class="txt-btn" data-act="retry">重试</button>' +
+        '<button class="txt-btn" data-act="back">返回修改</button>' +
+        '</div>';
+    }
+    var r = $('#readingRule');
+    if (r) r.style.width = '0%';
+  }
+
+  function backToCompose() {
+    if (state.abort) { try { state.abort.abort(); } catch (e) {} }
+    state.busy = false;
+    $('#reading').hidden = true;
+    $('#compose').hidden = false;
+    clearStream();
+    setStatus('正在读', 0);
+    setTimeout(function () { $('#jdInput').focus(); }, 200);
+  }
+
+  function retry() {
+    var cfg = S.getConfig();
+    var key = window.API.resolveKey(cfg);
+    if (!key) { openSheet(); return; }
+    state.busy = true;
+    clearStream();
+    runAnalysis(key);
   }
 
   function showResult() {
@@ -252,6 +437,7 @@
     setTimeout(function () {
       screen.hidden = true;
       screen.classList.remove('is-leaving');
+      $('#reading').hidden = true;
       doc.hidden = false;
       saveHistory();
       window.scrollTo({ top: 0, behavior: 'auto' });
@@ -259,7 +445,7 @@
         window.Render.playResult();
       });
       state.busy = false;
-    }, 400);
+    }, 380);
   }
 
   function resetAll() {
@@ -270,13 +456,12 @@
 
     $('#compose').hidden = false;
     $('#reading').hidden = true;
-    $('#streamOut').innerHTML = '';
-    $('#readingPct').textContent = '0';
-    $('#readingStatus').textContent = '正在读';
-    $('#readingRule').style.width = '0%';
+    clearStream();
+    setStatus('正在读', 0);
 
     window.Render.reset();
     state.busy = false;
+    state.lastData = null;
 
     window.scrollTo({ top: 0, behavior: M.reduce ? 'auto' : 'smooth' });
     setTimeout(function () { $('#jdInput').focus(); }, 420);
@@ -286,11 +471,11 @@
   function openSheet() {
     var cfg = S.getConfig();
     state.provider = cfg.provider || 'deepseek';
-    $('#inpKey').value = cfg.apiKey || '';
+    $('#inpKey').value = cfg.apiKey || window.API.resolveKey(cfg) || '';
     $('#inpKey').type = 'password';
     $('#btnEye').textContent = '显示';
     syncProvider();
-    syncStatus(cfg.apiKey || '');
+    syncStatus($('#inpKey').value.trim());
     updateModelHint();
     $('#sheet').classList.add('is-open');
     $('#sheetScrim').classList.add('is-open');
@@ -314,13 +499,20 @@
     if (!strip) return;
     var ready = !!(key && key.length > 8);
     strip.classList.toggle('is-ready', ready);
-    if (title) title.textContent = ready ? '已接入 ' + (MODELS[state.provider] || '') : '未接入模型';
-    if (sub) sub.textContent = ready ? '可以开始解读了' : '填一个 API Key 就能开始';
+    if (title) title.textContent = ready ? '已接入 ' + window.API.labelOf(state.provider) : '未接入模型';
+    if (sub) {
+      if (ready) {
+        var local = !S.getConfig().apiKey && window.__JD_KEY__;
+        sub.textContent = local ? '用的是本地密钥文件' : '点「测试连接」确认可用';
+      } else {
+        sub.textContent = '填一个 API Key 就能开始';
+      }
+    }
   }
 
   function updateModelHint() {
     var hint = $('#modelHint');
-    if (hint) hint.textContent = MODELS[state.provider] || '—';
+    if (hint) hint.textContent = window.API.modelOf(state.provider);
   }
 
   function initSettings() {
@@ -360,10 +552,19 @@
       if (!key) { M.toast('先填 Key'); return; }
       var btn = this;
       btn.textContent = '测试中';
-      setTimeout(function () {
+      btn.disabled = true;
+
+      window.API.test(state.provider, key).then(function (r) {
         btn.textContent = '测试连接';
-        M.toast('预览版不发真实请求');
-      }, 800);
+        btn.disabled = false;
+        M.toast('连上了 · ' + (r.model || ''));
+        var strip = $('#statusStrip');
+        if (strip) strip.classList.add('is-ready');
+      }).catch(function (e) {
+        btn.textContent = '测试连接';
+        btn.disabled = false;
+        M.toast((e && e.message) || '连不上');
+      });
     });
 
     $('#btnSaveCfg').addEventListener('click', function () {
@@ -372,18 +573,18 @@
       cfg.apiKey = $('#inpKey').value.trim();
       S.saveConfig(cfg);
       closeSheet();
-      M.toast('已保存到本机');
+      M.toast('已保存在这台设备上');
     });
 
     $('#btnWipe').addEventListener('click', function () {
       ['config', 'history', 'resume'].forEach(function (k) {
         try { localStorage.removeItem('jdlens.' + k); } catch (e) {}
       });
+      state.resume = '';
       syncStatus('');
       M.toast('本机数据已清除');
     });
   }
-
 
   /* ---------------- history ---------------- */
   function esc(str) {
@@ -401,15 +602,16 @@
   }
 
   function saveHistory() {
-    var titleEl = $('#docTitle');
-    var metaEl = $('.doc__meta');
+    var d = state.lastData;
+    if (!d) return;
     S.pushHistory({
       id: 'h' + Date.now(),
       ts: Date.now(),
-      title: titleEl ? titleEl.textContent : '岗位',
-      company: metaEl ? metaEl.textContent : '',
-      match: 87,
-      jd: (state.lastJd || '').replace(/\s+/g, ' ').slice(0, 240)
+      title: d.role || '岗位',
+      company: d.company || '',
+      match: d.match ? d.match.score : null,
+      jd: (state.lastJd || '').replace(/\s+/g, ' ').slice(0, 240),
+      data: d
     });
   }
 
@@ -430,10 +632,10 @@
     if (empty) empty.hidden = true;
 
     ul.innerHTML = list.map(function (it) {
-      return '<li class="hist__item" data-id="' + it.id + '" data-ts="' + it.ts + '">' +
+      return '<li class="hist__item" data-id="' + it.id + '">' +
         '<span class="hist__time">' + fmtTime(it.ts) + '</span>' +
-        '<span class="hist__main"><b>' + esc(it.title) + '</b><span>' + esc(it.company) + '</span></span>' +
-        '<span class="hist__score">' + (it.match || 0) + '</span>' +
+        '<span class="hist__main"><b>' + esc(it.title) + '</b><span>' + esc(it.company || '') + '</span></span>' +
+        '<span class="hist__score">' + (it.match == null ? '—' : it.match) + '</span>' +
         '<button class="hist__del" data-del="' + it.id + '" aria-label="删除">×</button>' +
         '</li>';
     }).join('');
@@ -450,11 +652,6 @@
     $('#histScrim').classList.remove('is-open');
   }
 
-  function removeHistoryItem(id) {
-    S.removeHistory(id);
-    renderHistory();
-  }
-
   function initHistory() {
     $('#btnHistory').addEventListener('click', openHistory);
     $('#btnCloseHist').addEventListener('click', closeHistory);
@@ -467,7 +664,10 @@
         var li = del.closest('.hist__item');
         if (li) li.classList.add('is-gone');
         var id = del.dataset.del;
-        setTimeout(function () { removeHistoryItem(id); }, 220);
+        setTimeout(function () {
+          S.removeHistory(id);
+          renderHistory();
+        }, 220);
         M.toast('已删除');
         return;
       }
@@ -493,8 +693,20 @@
     var doc = $('#screenResult');
     screen.hidden = true;
     doc.hidden = false;
-    window.scrollTo({ top: 0, behavior: 'auto' });
     window.Render.reset();
+
+    if (item.data) {
+      state.lastData = item.data;
+      state.lastJd = item.jd || '';
+      window.Render.fill(item.data);
+    } else {
+      M.toast('这条记录太旧，没有内容');
+      doc.hidden = true;
+      screen.hidden = false;
+      return;
+    }
+
+    window.scrollTo({ top: 0, behavior: 'auto' });
     requestAnimationFrame(function () { window.Render.playResult(); });
   }
 
@@ -535,26 +747,37 @@
 
   /* ---------------- misc ---------------- */
   function buildMarkdown() {
-    var out = [];
-    out.push('# ' + ($('.doc__title') || {}).textContent);
-    out.push('');
-    $$('.sec').forEach(function (sec) {
-      var name = $('.sec__name', sec);
-      out.push('## ' + (name ? name.textContent : ''));
-      var lede = $('.sec__lede', sec);
-      if (lede) out.push(lede.textContent);
-      $$('.row__t', sec).forEach(function (t, i) {
-        var flag = $$('.row__flag', sec)[i];
-        out.push('- [' + (flag ? flag.textContent : '') + '] ' + t.textContent);
+    var d = state.lastData;
+    if (!d) return '';
+    var out = ['# ' + d.role];
+    if (d.company) out.push(d.company);
+    out.push('', '## 一句话真相', d.truth);
+
+    if (d.gates.length) {
+      out.push('', '## 硬门槛');
+      d.gates.forEach(function (g) {
+        out.push('- [' + (g.flag === 'block' ? '卡死' : '可谈') + '] ' + g.t + (g.n ? ' —— ' + g.n : ''));
       });
-      $$('.jargon__row', sec).forEach(function (r) {
-        out.push('- **' + $('.jargon__raw', r).textContent + '** → ' + $('.jargon__plain', r).textContent);
+    }
+    if (d.jargon.length) {
+      out.push('', '## 黑话翻译');
+      d.jargon.forEach(function (j) { out.push('- **' + j.raw + '** → ' + j.plain); });
+    }
+    if (d.match) {
+      out.push('', '## 匹配度 ' + d.match.score + '/100 · ' + d.match.verdict);
+      if (d.match.note) out.push(d.match.note);
+      d.match.gaps.forEach(function (g) {
+        out.push('- [' + g.tag + '] ' + g.t);
       });
-      $$('.qa__q', sec).forEach(function (q, i) {
-        out.push((i + 1) + '. ' + q.textContent);
+    }
+    if (d.interview.length) {
+      out.push('', '## 面试预测');
+      d.interview.forEach(function (q, i) {
+        out.push((i + 1) + '. ' + q.q);
+        if (q.a) out.push('   > ' + q.a);
       });
-      out.push('');
-    });
+    }
+    out.push('', '—— 由 岗位透镜 生成');
     return out.join('\n');
   }
 
@@ -567,9 +790,19 @@
     });
 
     $('#btnCopyMd').addEventListener('click', function () {
-      navigator.clipboard.writeText(buildMarkdown())
+      var md = buildMarkdown();
+      if (!md) return;
+      navigator.clipboard.writeText(md)
         .then(function () { M.toast('全文已复制'); })
         .catch(function () { M.toast('复制失败'); });
+    });
+
+    // 读取出错后的「重试 / 返回」
+    $('#streamOut').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-act]');
+      if (!btn) return;
+      if (btn.dataset.act === 'retry') retry();
+      else backToCompose();
     });
 
     document.addEventListener('keydown', function (e) {
@@ -577,6 +810,7 @@
         window.Share.close();
         closeSheet();
         closeHistory();
+        closeResume();
         var pop = $('#brandPop');
         if (pop) pop.classList.remove('is-open');
       }
@@ -601,7 +835,7 @@
     state.resume = S.getResume();
 
     initInput();
-    initUpload();
+    initResume();
     initSettings();
     initHistory();
     initBrand();
@@ -618,14 +852,19 @@
     var demo = params.get('demo');
     if (demo === 'result') {
       setTimeout(function () {
+        var d = window.Mock.DATA;
         $('#screenInput').hidden = true;
         $('#screenResult').hidden = false;
+        window.Render.fill(d);
         window.scrollTo({ top: 0 });
         window.Render.playResult();
       }, 700);
     }
     if (demo === 'share') {
-      setTimeout(function () { window.Share.open(); }, 900);
+      setTimeout(function () {
+        window.Render.fill(window.Mock.DATA);
+        window.Share.open();
+      }, 900);
     }
     if (demo === 'settings') {
       setTimeout(openSheet, 600);
@@ -633,12 +872,40 @@
     if (demo === 'brand') {
       setTimeout(function () { $('#brandPop').classList.add('is-open'); }, 600);
     }
+    if (demo === 'resume') {
+      setTimeout(openResume, 600);
+    }
+    // ?demo=reading → 只看解读过程的排版
+    if (demo === 'reading') {
+      setTimeout(function () {
+        $('#compose').hidden = true;
+        $('#reading').hidden = false;
+        clearStream();
+        setStatus('正在翻译黑话', 46);
+        pushStep('已读到 <b>1,184</b> 字');
+        setTimeout(function () { pushStep('找到 3 条硬门槛，2 条卡死'); }, 260);
+        setTimeout(function () { pushStep('翻译了 5 条黑话'); }, 520);
+        setTimeout(function () { pushStep('预测了 4 道面试题'); }, 780);
+      }, 700);
+    }
+    if (demo === 'live') {
+      setTimeout(function () {
+        var inp = $('#jdInput');
+        if (inp && !inp.value.trim()) {
+          inp.value = SAMPLE_JD;
+          var h = $('#composeHint');
+          if (h) h.textContent = inp.value.replace(/\s/g, '').length + ' 字';
+        }
+        startReading();
+      }, 900);
+    }
     if (demo === 'history') {
       setTimeout(function () {
         if (!S.getHistory().length) {
-          S.pushHistory({ id: 'demo1', ts: Date.now() - 86400000, title: '内容运营', company: '某 MCN 机构 · 杭州 · 12–18K', match: 74, jd: '' });
-          S.pushHistory({ id: 'demo2', ts: Date.now() - 7200000, title: '产品运营', company: '某内容科技公司 · 上海 · 15–20K', match: 87, jd: '' });
-          S.pushHistory({ id: 'demo3', ts: Date.now() - 600000, title: '用户增长', company: '某 SaaS 公司 · 南京 · 18–25K', match: 62, jd: '' });
+          var D = window.Mock.DATA;
+          S.pushHistory({ id: 'd1', ts: Date.now() - 86400000, title: '内容运营', company: '某 MCN 机构 · 杭州 · 12–18K', match: 74, data: D });
+          S.pushHistory({ id: 'd2', ts: Date.now() - 7200000, title: D.role, company: D.company, match: D.match.score, data: D });
+          S.pushHistory({ id: 'd3', ts: Date.now() - 600000, title: '用户增长', company: '某 SaaS 公司 · 南京 · 18–25K', match: 62, data: D });
         }
         openHistory();
       }, 700);

@@ -176,7 +176,10 @@
 
 .screen[hidden],
 .compose[hidden],
-.reading[hidden] {
+.reading[hidden],
+.sec[hidden],
+.tagline[hidden],
+.doc__meta[hidden] {
   display: none !important;
 }
 

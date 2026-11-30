@@ -1,0 +1,8 @@
+# 本地密钥，绝不入库、绝不上传
+js/local-key.js
+*.local.js
+*.key.json
+
+# 系统
+.DS_Store
+Thumbs.db
