@@ -57,6 +57,10 @@ window.Store = (function () {
       if (list.length > 40) list = list.slice(0, 40);
       return setJSON('history', list);
     },
+    removeHistory: function (id) {
+      var list = getJSON('history', []).filter(function (it) { return it.id !== id; });
+      return setJSON('history', list);
+    },
     clearHistory: function () {
       return setJSON('history', []);
     },

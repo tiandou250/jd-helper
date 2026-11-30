@@ -18,6 +18,7 @@ body {
   min-height: 100vh;
   font-family: var(--font-sans);
   font-size: var(--text-body-l);
+  font-weight: 500;
   line-height: 1.6;
   color: var(--md-on-surface);
   background: var(--md-surface);

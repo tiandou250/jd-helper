@@ -298,7 +298,7 @@
 /* ---------------- doc head ---------------- */
 .doc__title {
   font-size: 3.25rem;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.035em;
   color: var(--md-on-surface);
@@ -369,7 +369,7 @@
 
 .sec__name {
   font-size: var(--text-label-m);
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: 0.2em;
   color: var(--md-on-surface-variant);
   flex-shrink: 0;
@@ -386,7 +386,7 @@
 /* the lede — the loudest thing on the page */
 .sec__lede {
   font-size: 2.125rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.52;
   letter-spacing: -0.018em;
   color: var(--md-on-surface);
@@ -464,6 +464,7 @@
 
 .row__t {
   font-size: 1.1875rem;
+  font-weight: 600;
   line-height: 1.6;
   color: var(--md-on-surface);
 }
@@ -570,7 +571,7 @@
 
 .score__num {
   font-size: 5.25rem;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 0.92;
   letter-spacing: -0.045em;
   color: var(--md-primary);
@@ -593,7 +594,7 @@
 
 .score__verdict {
   font-size: 1.1875rem;
-  font-weight: 500;
+  font-weight: 700;
   color: var(--md-on-surface);
 }
 
@@ -732,6 +733,7 @@
 .qa__q {
   flex: 1;
   min-width: 0;
+  font-weight: 600;
   font-size: 1.1875rem;
   line-height: 1.6;
   color: var(--md-on-surface);
@@ -1034,7 +1036,7 @@
 
 .sheet__title {
   font-size: 1.75rem;
-  font-weight: 500;
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.1;
 }
@@ -1344,6 +1346,127 @@ kbd {
   background: color-mix(in srgb, var(--md-on-surface) 6%, transparent);
   color: var(--md-on-surface-variant);
   border: 1px solid var(--md-outline-variant);
+}
+
+
+/* ---------------- history list ---------------- */
+.hist {
+  display: flex;
+  flex-direction: column;
+}
+
+.hist__item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--md-outline-variant);
+  cursor: pointer;
+  position: relative;
+  transition: opacity var(--dur-3) var(--ease-standard);
+}
+
+.hist__item:hover .hist__del {
+  opacity: 1;
+}
+
+.hist__item.is-gone {
+  opacity: 0;
+  transform: translateX(10px);
+  transition:
+    opacity 260ms var(--ease-standard-accel),
+    transform 260ms var(--ease-standard-accel);
+}
+
+.hist__time {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--md-outline);
+  flex-shrink: 0;
+  width: 54px;
+  padding-top: 2px;
+}
+
+.hist__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hist__main b {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hist__main span {
+  font-size: 0.8125rem;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hist__score {
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--md-primary);
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hist__del {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--md-outline);
+  opacity: 0;
+  flex-shrink: 0;
+  transition:
+    opacity var(--dur-3) var(--ease-standard),
+    background-color var(--dur-3) var(--ease-standard),
+    color var(--dur-3) var(--ease-standard);
+}
+
+.hist__del:hover {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+}
+
+.hist-empty {
+  padding: 64px 20px;
+  text-align: center;
+  color: var(--md-outline);
+}
+
+.hist-empty__mark {
+  font-size: 26px;
+  opacity: 0.5;
+  margin-bottom: 14px;
+}
+
+.hist-empty p {
+  font-size: 0.875rem;
+  line-height: 1.9;
+}
+
+.hist-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--md-outline);
 }
 
 /* ---------------- brand popover ---------------- */

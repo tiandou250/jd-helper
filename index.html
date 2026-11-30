@@ -440,6 +440,31 @@
   </footer>
 </aside>
 
+<div class="sheet-scrim" id="histScrim"></div>
+
+<aside class="sheet" id="histSheet" aria-label="历史记录">
+  <header class="sheet__head">
+    <div>
+      <div class="sheet__eyebrow">HISTORY</div>
+      <h2 class="sheet__title">历史</h2>
+    </div>
+    <button class="icon-btn" id="btnCloseHist" aria-label="关闭历史">
+      <svg><use href="#i-close"/></svg>
+    </button>
+  </header>
+  <div class="sheet__scroll">
+    <ul class="hist" id="histList"></ul>
+    <div class="hist-empty" id="histEmpty">
+      <div class="hist-empty__mark">—</div>
+      <p>还没有记录。<br>解读过的岗位会留在这里。</p>
+    </div>
+  </div>
+  <footer class="sheet__foot">
+    <button class="txt-btn txt-btn--danger" id="btnClearHist">清空全部</button>
+    <span class="hist-count" id="histCount"></span>
+  </footer>
+</aside>
+
 <script src="js/store.js"></script>
 <script src="js/mock.js"></script>
 <script src="js/motion.js"></script>

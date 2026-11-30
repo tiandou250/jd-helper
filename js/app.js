@@ -15,7 +15,7 @@
     openrouter: 'anthropic/claude-3.5-sonnet'
   };
 
-  var state = { busy: false, resume: '', provider: 'deepseek' };
+  var state = { busy: false, resume: '', provider: 'deepseek', lastJd: '' };
   var params = new URLSearchParams(location.search);
 
   /* ---------------- boot ---------------- */
@@ -210,6 +210,7 @@
     }
 
     state.busy = true;
+    state.lastJd = text;
 
     var compose = $('#compose');
     var reading = $('#reading');
@@ -252,6 +253,7 @@
       screen.hidden = true;
       screen.classList.remove('is-leaving');
       doc.hidden = false;
+      saveHistory();
       window.scrollTo({ top: 0, behavior: 'auto' });
       requestAnimationFrame(function () {
         window.Render.playResult();
@@ -382,6 +384,120 @@
     });
   }
 
+
+  /* ---------------- history ---------------- */
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmtTime(ts) {
+    var d = new Date(ts);
+    return pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' +
+      pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function saveHistory() {
+    var titleEl = $('#docTitle');
+    var metaEl = $('.doc__meta');
+    S.pushHistory({
+      id: 'h' + Date.now(),
+      ts: Date.now(),
+      title: titleEl ? titleEl.textContent : '岗位',
+      company: metaEl ? metaEl.textContent : '',
+      match: 87,
+      jd: (state.lastJd || '').replace(/\s+/g, ' ').slice(0, 240)
+    });
+  }
+
+  function renderHistory() {
+    var list = S.getHistory();
+    var ul = $('#histList');
+    var empty = $('#histEmpty');
+    var count = $('#histCount');
+    if (!ul) return;
+
+    if (count) count.textContent = list.length ? list.length + ' 条' : '';
+
+    if (!list.length) {
+      ul.innerHTML = '';
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+
+    ul.innerHTML = list.map(function (it) {
+      return '<li class="hist__item" data-id="' + it.id + '" data-ts="' + it.ts + '">' +
+        '<span class="hist__time">' + fmtTime(it.ts) + '</span>' +
+        '<span class="hist__main"><b>' + esc(it.title) + '</b><span>' + esc(it.company) + '</span></span>' +
+        '<span class="hist__score">' + (it.match || 0) + '</span>' +
+        '<button class="hist__del" data-del="' + it.id + '" aria-label="删除">×</button>' +
+        '</li>';
+    }).join('');
+  }
+
+  function openHistory() {
+    renderHistory();
+    $('#histSheet').classList.add('is-open');
+    $('#histScrim').classList.add('is-open');
+  }
+
+  function closeHistory() {
+    $('#histSheet').classList.remove('is-open');
+    $('#histScrim').classList.remove('is-open');
+  }
+
+  function removeHistoryItem(id) {
+    S.removeHistory(id);
+    renderHistory();
+  }
+
+  function initHistory() {
+    $('#btnHistory').addEventListener('click', openHistory);
+    $('#btnCloseHist').addEventListener('click', closeHistory);
+    $('#histScrim').addEventListener('click', closeHistory);
+
+    $('#histList').addEventListener('click', function (e) {
+      var del = e.target.closest('[data-del]');
+      if (del) {
+        e.stopPropagation();
+        var li = del.closest('.hist__item');
+        if (li) li.classList.add('is-gone');
+        var id = del.dataset.del;
+        setTimeout(function () { removeHistoryItem(id); }, 220);
+        M.toast('已删除');
+        return;
+      }
+      var item = e.target.closest('.hist__item');
+      if (!item) return;
+      openFromHistory(item.dataset.id);
+    });
+
+    $('#btnClearHist').addEventListener('click', function () {
+      if (!S.getHistory().length) { M.toast('没有记录'); return; }
+      S.clearHistory();
+      renderHistory();
+      M.toast('已清空');
+    });
+  }
+
+  function openFromHistory(id) {
+    var item = S.getHistory().filter(function (it) { return it.id === id; })[0];
+    if (!item) return;
+    closeHistory();
+
+    var screen = $('#screenInput');
+    var doc = $('#screenResult');
+    screen.hidden = true;
+    doc.hidden = false;
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    window.Render.reset();
+    requestAnimationFrame(function () { window.Render.playResult(); });
+  }
+
   /* ---------------- brand popover ---------------- */
   function initBrand() {
     var brand = $('.brand');
@@ -450,10 +566,6 @@
       setTheme(cur === 'dark' ? 'light' : 'dark');
     });
 
-    $('#btnHistory').addEventListener('click', function () {
-      M.toast('历史面板还没做');
-    });
-
     $('#btnCopyMd').addEventListener('click', function () {
       navigator.clipboard.writeText(buildMarkdown())
         .then(function () { M.toast('全文已复制'); })
@@ -464,6 +576,7 @@
       if (e.key === 'Escape') {
         window.Share.close();
         closeSheet();
+        closeHistory();
         var pop = $('#brandPop');
         if (pop) pop.classList.remove('is-open');
       }
@@ -490,6 +603,7 @@
     initInput();
     initUpload();
     initSettings();
+    initHistory();
     initBrand();
     initShare();
     initMisc();
@@ -518,6 +632,16 @@
     }
     if (demo === 'brand') {
       setTimeout(function () { $('#brandPop').classList.add('is-open'); }, 600);
+    }
+    if (demo === 'history') {
+      setTimeout(function () {
+        if (!S.getHistory().length) {
+          S.pushHistory({ id: 'demo1', ts: Date.now() - 86400000, title: '内容运营', company: '某 MCN 机构 · 杭州 · 12–18K', match: 74, jd: '' });
+          S.pushHistory({ id: 'demo2', ts: Date.now() - 7200000, title: '产品运营', company: '某内容科技公司 · 上海 · 15–20K', match: 87, jd: '' });
+          S.pushHistory({ id: 'demo3', ts: Date.now() - 600000, title: '用户增长', company: '某 SaaS 公司 · 南京 · 18–25K', match: 62, jd: '' });
+        }
+        openHistory();
+      }, 700);
     }
 
     var sc = params.get('scroll');
