@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>岗位透镜</title>
+<meta name="description" content="把岗位需求翻译成人话。">
+<meta name="theme-color" content="#F5FAFA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1515" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/motion.css">
+</head>
+<body>
+
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+    <path d="M4 7h16M4 12h16M4 17h16"/>
+    <circle cx="9.5" cy="7" r="2.1" fill="var(--md-surface)"/>
+    <circle cx="15" cy="12" r="2.1" fill="var(--md-surface)"/>
+    <circle cx="8" cy="17" r="2.1" fill="var(--md-surface)"/>
+  </symbol>
+  <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.2"/>
+    <path d="M12 7.6V12l3 1.9"/>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 16v2.4A1.6 1.6 0 0 0 5.6 20h12.8A1.6 1.6 0 0 0 20 18.4V16"/>
+    <path d="M12 4v10M8.2 7.8 12 4l3.8 3.8"/>
+  </symbol>
+  <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="17.5" cy="5.5" r="2.5"/>
+    <circle cx="6.5" cy="12" r="2.5"/>
+    <circle cx="17.5" cy="18.5" r="2.5"/>
+    <path d="M8.8 10.8 15.2 6.9M8.8 13.2l6.4 3.9"/>
+  </symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4v10M8.2 10.2 12 14l3.8-3.8M5 19.5h14"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="9" width="11" height="11" rx="2.2"/>
+    <path d="M15 6.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h.5"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 13l4.2 4.2L19 7"/>
+  </symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.5 12h15M14 6.5l5.5 5.5-5.5 5.5"/>
+  </symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 9.5 12 15.5 18 9.5"/>
+  </symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M20.5 13.3A8.6 8.6 0 1 1 10.7 3.5a6.8 6.8 0 0 0 9.8 9.8Z"/>
+  </symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+    <circle cx="12" cy="12" r="4.2"/>
+    <path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6"/>
+  </symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 3.6h7.4L19 9.2V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.6a1 1 0 0 1 1-1Z"/>
+    <path d="M13 3.6V9h5.4M8.4 13h7M8.4 16.6h5"/>
+  </symbol>
+  <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+    <path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>
+  </symbol>
+</svg>
+
+<div class="loader" id="loader">
+  <div class="loader__inner">
+    <div class="loader__mark">
+      <svg viewBox="0 0 32 32" width="52" height="52"><rect width="32" height="32" rx="8" fill="#1E6A6D"/><rect x="8.4" y="6.4" width="15.2" height="19.2" rx="2.8" fill="#F2FBFA"/><line x1="12.1" y1="12" x2="19.9" y2="12" stroke="#1E6A6D" stroke-width="1.7" stroke-linecap="round"/><line x1="12.1" y1="16" x2="19.9" y2="16" stroke="#1E6A6D" stroke-width="1.7" stroke-linecap="round"/><line x1="12.1" y1="20.2" x2="16.6" y2="20.2" stroke="#8A4A34" stroke-width="2.5" stroke-linecap="round"/></svg>
+    </div>
+    <div class="loader__count num"><span id="bootCount">0</span></div>
+    <div class="loader__bar"><span id="bootBar"></span></div>
+  </div>
+</div>
+
+<div class="app">
+
+  <div class="ambient" aria-hidden="true">
+    <span class="ambient__blob ambient__blob--a"></span>
+    <span class="ambient__blob ambient__blob--b"></span>
+    <span class="ambient__glow" id="cursorGlow"></span>
+  </div>
+
+  <header class="topbar" id="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="26" height="26"><rect width="32" height="32" rx="8" fill="#1E6A6D"/><rect x="8.4" y="6.4" width="15.2" height="19.2" rx="2.8" fill="#F2FBFA"/><line x1="12.1" y1="12" x2="19.9" y2="12" stroke="#1E6A6D" stroke-width="1.7" stroke-linecap="round"/><line x1="12.1" y1="16" x2="19.9" y2="16" stroke="#1E6A6D" stroke-width="1.7" stroke-linecap="round"/><line x1="12.1" y1="20.2" x2="16.6" y2="20.2" stroke="#8A4A34" stroke-width="2.5" stroke-linecap="round"/></svg>
+      <span class="brand__name">岗位透镜</span>
+    </div>
+    <div class="topbar__spacer"></div>
+    <button class="icon-btn" id="btnHistory" aria-label="历史记录">
+      <svg><use href="#i-history"/></svg>
+    </button>
+    <button class="icon-btn" id="btnTheme" aria-label="切换主题">
+      <svg><use href="#i-moon" id="themeIcon"/></svg>
+    </button>
+    <button class="icon-btn" id="btnSettings" aria-label="设置">
+      <svg><use href="#i-settings"/></svg>
+    </button>
+  </header>
+
+  <main class="main">
+
+    <section class="screen screen--compose" id="screenInput">
+      <div class="compose" id="compose">
+        <div class="compose__label"><span class="mono">岗位描述</span></div>
+        <div class="compose__field">
+          <textarea id="jdInput" spellcheck="false" placeholder="粘贴"></textarea>
+          <span class="compose__rule" aria-hidden="true"></span>
+        </div>
+        <div class="compose__foot">
+          <span class="compose__hint" id="composeHint"></span>
+          <div class="compose__actions">
+            <button class="txt-btn" id="btnResume">
+              <svg width="15" height="15"><use href="#i-upload"/></svg>
+              简历
+            </button>
+            <button class="pill-btn magnetic" id="btnRead">
+              解读
+              <svg width="16" height="16"><use href="#i-arrow"/></svg>
+            </button>
+          </div>
+        </div>
+        <input type="file" id="fileResume" accept=".pdf,.docx,.txt,.md" hidden>
+        <div class="compose__file" id="resumeTag" hidden></div>
+      </div>
+
+      <div class="reading" id="reading" hidden>
+        <div class="reading__line"><span class="mono" id="readingStatus">正在读</span><span class="mono reading__pct num" id="readingPct">0</span></div>
+        <div class="reading__rule"><span id="readingRule"></span></div>
+        <div class="stream" id="streamOut"></div>
+      </div>
+    </section>
+
+    <section class="screen screen--doc" id="screenResult" hidden>
+      <div class="doc">
+
+        <header class="doc__head" data-reveal>
+          <div class="doc__title" id="docTitle" data-split>产品运营</div>
+          <div class="doc__meta">某内容科技公司 · 上海 · 15–20K</div>
+        </header>
+
+        <article class="sec" id="b-truth" data-sec>
+          <div class="sec__bar" data-rule>
+            <span class="sec__num">01</span>
+            <span class="sec__name">一句话真相</span>
+          </div>
+          <p class="sec__lede" id="truthText" data-split>这家公司要的不是执行型运营，是能从选题一路做到复盘、自己看数据自己调策略的人。</p>
+          <div class="tagline" id="truthTags">
+            <span class="tag"><i></i>非执行岗</span>
+            <span class="tag"><i></i>看数据</span>
+            <span class="tag"><i></i>独立负责</span>
+            <span class="tag tag--warn"><i></i>大概率加班</span>
+          </div>
+        </article>
+
+        <article class="sec" id="b-gate" data-sec>
+          <div class="sec__bar" data-rule>
+            <span class="sec__num">02</span>
+            <span class="sec__name">硬门槛</span>
+          </div>
+          <ul class="rows" id="gateList">
+            <li class="row" data-row>
+              <div class="row__main">
+                <div class="row__t">3 年以上内容运营经验</div>
+                <div class="row__n">"3 年"通常意味着要能独立背指标，不是有人带。</div>
+              </div>
+              <span class="row__flag row__flag--hard">卡死</span>
+            </li>
+            <li class="row" data-row>
+              <div class="row__main">
+                <div class="row__t">本科及以上学历</div>
+                <div class="row__n">写在第一条，说明 HR 会卡简历筛选。</div>
+              </div>
+              <span class="row__flag row__flag--hard">卡死</span>
+            </li>
+            <li class="row" data-row>
+              <div class="row__main">
+                <div class="row__t">熟悉小红书 / 抖音生态</div>
+                <div class="row__n">没写"必须"，说明可以入职后补，但面试一定会问。</div>
+              </div>
+              <span class="row__flag row__flag--soft">可谈</span>
+            </li>
+          </ul>
+        </article>
+
+        <article class="sec" id="b-jargon" data-sec>
+          <div class="sec__bar" data-rule>
+            <span class="sec__num">03</span>
+            <span class="sec__name">黑话翻译</span>
+          </div>
+          <div class="jargon" id="jargonList">
+            <div class="jargon__row" data-jargon>
+              <div class="jargon__raw">具备闭环思维</div>
+              <div class="jargon__plain"><em>从策划到复盘</em>你自己一个人跑完，别等人推、别等指令。</div>
+            </div>
+            <div class="jargon__row" data-jargon>
+              <div class="jargon__raw">对数据敏感，能通过数据驱动优化</div>
+              <div class="jargon__plain">每天要自己拉数据看，<em>发现异常能说出为什么</em>，而不是等周报。</div>
+            </div>
+            <div class="jargon__row" data-jargon>
+              <div class="jargon__raw">抗压能力强，能适应快节奏</div>
+              <div class="jargon__plain">大概率要加班，<em>而且没人给你标准答案</em>，节奏由老板定。</div>
+            </div>
+            <div class="jargon__row" data-jargon>
+              <div class="jargon__raw">优秀的跨部门沟通能力</div>
+              <div class="jargon__plain">你要<em>自己去催设计和开发</em>，没有 PM 帮你排优先级。</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="sec" id="b-match" data-sec>
+          <div class="sec__bar" data-rule>
+            <span class="sec__num">04</span>
+            <span class="sec__name">匹配度</span>
+          </div>
+          <div class="score">
+            <div class="score__num"><span class="num" id="matchNum">0</span><span class="score__unit">/100</span></div>
+            <div class="score__side">
+              <div class="score__verdict">差一口气，值得投</div>
+              <div class="score__note">硬门槛都过了，差的是"独立背过指标"这一条。你带过项目但没直接背过营收，面试时要把它讲成你的责任。</div>
+            </div>
+          </div>
+          <div class="score__bar" id="scoreBar" aria-hidden="true"></div>
+          <ul class="gaps" id="gapList">
+            <li class="gap is-can" data-gap><span class="gap__mark"><svg><use href="#i-check"/></svg></span>内容策划与执行经验 3 年<span class="gap__tag">已具备</span></li>
+            <li class="gap is-can" data-gap><span class="gap__mark"><svg><use href="#i-check"/></svg></span>小红书账号从 0 做到 3 万粉<span class="gap__tag">已具备</span></li>
+            <li class="gap" data-gap><span class="gap__mark"><svg><use href="#i-check"/></svg></span>直接背过营收或增长指标<span class="gap__tag">可包装</span></li>
+            <li class="gap" data-gap><span class="gap__mark"><svg><use href="#i-check"/></svg></span>抖音平台实操经验<span class="gap__tag">两周能补</span></li>
+          </ul>
+        </article>
+
+        <article class="sec" id="b-interview" data-sec>
+          <div class="sec__bar" data-rule>
+            <span class="sec__num">05</span>
+            <span class="sec__name">面试预测</span>
+          </div>
+          <ul class="qa" id="qaList">
+            <li class="qa__item">
+              <button class="qa__btn">
+                <span class="qa__idx">01</span>
+                <span class="qa__q">讲一个你自己从头做到尾的案例，中间卡在哪？</span>
+                <svg class="qa__chev"><use href="#i-chevron"/></svg>
+              </button>
+              <div class="qa__panel"><div><p class="qa__a">这是"闭环"的验证题。选一个你独自负责的项目，重点讲卡点和你怎么判断该往哪走，别讲流程。面试官想听的是决策，不是执行。</p></div></div>
+            </li>
+            <li class="qa__item">
+              <button class="qa__btn">
+                <span class="qa__idx">02</span>
+                <span class="qa__q">某条内容数据不好，你会先看哪几个指标？</span>
+                <svg class="qa__chev"><use href="#i-chevron"/></svg>
+              </button>
+              <div class="qa__panel"><div><p class="qa__a">考的是拆解路径，不是指标名词。先看曝光→点击率→完播/停留→互动→转化，再判断是"没推出去"还是"推出去没人点"。给一个你真实遇到的例子收尾。</p></div></div>
+            </li>
+            <li class="qa__item">
+              <button class="qa__btn">
+                <span class="qa__idx">03</span>
+                <span class="qa__q">如果没人给你选题，你怎么找？</span>
+                <svg class="qa__chev"><use href="#i-chevron"/></svg>
+              </button>
+              <div class="qa__panel"><div><p class="qa__a">在测你的自驱力。给一套可复用的方法：竞品拆解 → 评论区挖需求 → 平台热点 → 内部数据反推，然后说清楚你怎么排优先级。</p></div></div>
+            </li>
+            <li class="qa__item">
+              <button class="qa__btn">
+                <span class="qa__idx">04</span>
+                <span class="qa__q">你怎么理解"对数据敏感"？</span>
+                <svg class="qa__chev"><use href="#i-chevron"/></svg>
+              </button>
+              <div class="qa__panel"><div><p class="qa__a">别答"我喜欢看数据"。答"我能从异常里提出假设并验证"：某个指标掉了 30%，你会先怀疑什么、怎么排除、最后改了什么。</p></div></div>
+            </li>
+          </ul>
+        </article>
+
+        <footer class="doc__foot">
+          <button class="pill-btn magnetic" id="btnShare">
+            <svg width="16" height="16"><use href="#i-share"/></svg>
+            分享卡
+          </button>
+          <button class="txt-btn" id="btnCopyMd">
+            <svg width="15" height="15"><use href="#i-copy"/></svg>
+            复制全文
+          </button>
+          <button class="txt-btn" id="btnAgainTop">再读一份</button>
+        </footer>
+
+      </div>
+    </section>
+
+  </main>
+
+  <div class="doc-progress" id="docProgress"><span></span></div>
+</div>
+
+<div class="toast-host" id="toastHost"></div>
+
+<div class="share-layer" id="shareLayer">
+  <div>
+    <div class="share-card-holder">
+      <canvas id="shareCanvas" width="1080" height="1440"></canvas>
+    </div>
+    <div class="share-actions">
+      <button class="pill-btn" id="btnDownload">
+        <svg width="16" height="16"><use href="#i-download"/></svg>
+        下载
+      </button>
+      <button class="pill-btn pill-btn--ghost" id="btnCopyImg">
+        <svg width="16" height="16"><use href="#i-copy"/></svg>
+        复制
+      </button>
+      <button class="txt-btn" id="btnCloseShare">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div class="brand-pop" id="brandPop" role="dialog" aria-label="关于">
+  <div class="brand-pop__logo"><svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="8" fill="#1E6A6D"/><rect x="8.4" y="6.4" width="15.2" height="19.2" rx="2.8" fill="#F2FBFA"/><line x1="12.1" y1="12" x2="19.9" y2="12" stroke="#1E6A6D" stroke-width="1.7" stroke-linecap="round"/><line x1="12.1" y1="16" x2="19.9" y2="16" stroke="#1E6A6D" stroke-width="1.7" stroke-linecap="round"/><line x1="12.1" y1="20.2" x2="16.6" y2="20.2" stroke="#8A4A34" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+  <div class="brand-pop__body">
+    <div class="brand-pop__name">岗位透镜</div>
+    <div class="brand-pop__by">制作 · <b>tiandou250</b></div>
+    <div class="brand-pop__ver">v0.2 preview</div>
+  </div>
+</div>
+
+<div class="sheet-scrim" id="sheetScrim"></div>
+
+<aside class="sheet" id="sheet">
+  <header class="sheet__head">
+    <div>
+      <div class="sheet__eyebrow">SETTINGS</div>
+      <h2 class="sheet__title">设置</h2>
+    </div>
+    <button class="icon-btn" id="btnCloseSheet" aria-label="关闭设置">
+      <svg><use href="#i-close"/></svg>
+    </button>
+  </header>
+
+  <div class="sheet__scroll">
+
+    <div class="status" id="statusStrip">
+      <span class="status__dot" id="statusDot"></span>
+      <div class="status__text">
+        <b id="statusTitle">未接入模型</b>
+        <span id="statusSub">填一个 API Key 就能开始</span>
+      </div>
+    </div>
+
+    <section class="grp">
+      <h3 class="grp__h"><span>模型服务</span></h3>
+      <div class="grp__body">
+        <div class="fld">
+          <div class="fld__k">服务商</div>
+          <div class="seg" id="providerSeg">
+            <button class="seg__btn is-on" data-v="deepseek">DeepSeek</button>
+            <button class="seg__btn" data-v="siliconflow">硅基流动</button>
+            <button class="seg__btn" data-v="dashscope">通义</button>
+            <button class="seg__btn" data-v="moonshot">Kimi</button>
+            <button class="seg__btn" data-v="openrouter">OpenRouter</button>
+          </div>
+        </div>
+
+        <div class="fld">
+          <label class="fld__k" for="inpKey">API Key</label>
+          <div class="keyrow">
+            <input class="input" type="password" id="inpKey" placeholder="sk-…" autocomplete="off" spellcheck="false">
+            <button class="txt-btn" id="btnEye">显示</button>
+          </div>
+        </div>
+
+        <div class="fld fld--inline">
+          <span class="fld__k">当前模型</span>
+          <span class="fld__v" id="modelHint">deepseek-chat</span>
+          <button class="txt-btn" id="btnTest">测试连接</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3 class="grp__h"><span>外观</span></h3>
+      <div class="grp__body">
+        <div class="fld fld--inline">
+          <span class="fld__k">主题</span>
+          <div class="seg seg--sm" id="themeSeg">
+            <button class="seg__btn" data-theme-set="light">浅色</button>
+            <button class="seg__btn" data-theme-set="dark">深色</button>
+            <button class="seg__btn" data-theme-set="auto">跟随系统</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3 class="grp__h"><span>怎么用</span></h3>
+      <div class="grp__body">
+        <ol class="howto">
+          <li><span>把岗位描述整段粘进输入区，格式乱没关系，会自动清洗。</span></li>
+          <li><span>点「解读」，先看一句话真相，再看硬门槛。</span></li>
+          <li><span>硬门槛标「卡死」的，不满足基本不用投，别浪费时间。</span></li>
+          <li><span>「黑话翻译」左边是原话，右边是它真正的意思。</span></li>
+          <li><span>「简历」按钮可加一份简历，用来算匹配度和差距。</span></li>
+          <li><span>结果页底部「分享卡」能生成一张图，可直接粘进微信。</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3 class="grp__h"><span>快捷键</span></h3>
+      <div class="grp__body">
+        <div class="fld fld--inline">
+          <span class="fld__k">开始解读</span>
+          <span class="keys"><kbd>Ctrl</kbd><em>+</em><kbd>Enter</kbd></span>
+        </div>
+        <div class="fld fld--inline">
+          <span class="fld__k">关闭弹层</span>
+          <span class="keys"><kbd>Esc</kbd></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h3 class="grp__h"><span>数据</span></h3>
+      <div class="grp__body">
+        <p class="note">密钥、简历、解读记录只存在这台设备的浏览器里，不上传任何服务器。换设备或清缓存会丢失。</p>
+        <div class="fld fld--inline">
+          <span class="fld__k">清除本机数据</span>
+          <button class="txt-btn txt-btn--danger" id="btnWipe">清除</button>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <footer class="sheet__foot">
+    <button class="pill-btn" id="btnSaveCfg" style="flex:1">保存</button>
+    <button class="txt-btn" id="btnCancelCfg">取消</button>
+  </footer>
+</aside>
+
+<script src="js/store.js"></script>
+<script src="js/mock.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/render.js"></script>
+<script src="js/share.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

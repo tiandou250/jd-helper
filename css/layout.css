@@ -1,0 +1,285 @@
+/* ============================================================
+   layout · 编辑排版骨架 + 氛围层
+   ============================================================ */
+
+.app {
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+/* ---------- ambient: 模糊光斑 + 光标跟随光 ---------- */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ambient__blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  will-change: transform;
+}
+
+.ambient__blob--a {
+  width: 62vw;
+  height: 62vw;
+  min-width: 520px;
+  min-height: 520px;
+  top: -26vw;
+  left: -18vw;
+  background: radial-gradient(circle at 42% 42%, rgba(30, 106, 109, 0.30), rgba(30, 106, 109, 0) 66%);
+  transform: translate3d(calc(var(--mx, 0) * 36px), calc(var(--my, 0) * 36px), 0);
+  transition: transform 1.2s var(--ease-emphasized-decel);
+}
+
+.ambient__blob--b {
+  width: 48vw;
+  height: 48vw;
+  min-width: 420px;
+  min-height: 420px;
+  bottom: -22vw;
+  right: -14vw;
+  background: radial-gradient(circle at 50% 50%, rgba(138, 74, 52, 0.24), rgba(138, 74, 52, 0) 70%);
+  transform: translate3d(calc(var(--mx, 0) * -48px), calc(var(--my, 0) * -48px), 0);
+  transition: transform 1.6s var(--ease-emphasized-decel);
+}
+
+.ambient__glow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(157, 233, 236, 0.22), rgba(157, 233, 236, 0) 65%);
+  opacity: 0;
+  transition: opacity 900ms var(--ease-standard);
+  will-change: transform;
+}
+
+.ambient__glow.is-on {
+  opacity: 1;
+}
+
+[data-theme="dark"] .ambient__blob--a {
+  background: radial-gradient(circle at 42% 42%, rgba(133, 211, 214, 0.20), rgba(133, 211, 214, 0) 66%);
+}
+
+[data-theme="dark"] .ambient__blob--b {
+  background: radial-gradient(circle at 50% 50%, rgba(255, 181, 155, 0.15), rgba(255, 181, 155, 0) 70%);
+}
+
+[data-theme="dark"] .ambient__glow {
+  background: radial-gradient(circle, rgba(157, 233, 236, 0.12), rgba(157, 233, 236, 0) 65%);
+}
+
+/* ---------- top bar：与页面同色，零边界 ---------- */
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 30px;
+  background: transparent;
+  border-bottom: 1px solid transparent;
+}
+
+/* 滚动时才浮出一层向下渐隐的遮罩，未滚动时完全透明，光斑直接透上来 */
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    var(--md-surface) 0%,
+    var(--md-surface) 50%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity var(--dur-4) var(--ease-standard);
+  pointer-events: none;
+}
+
+.topbar.is-scrolled::before {
+  opacity: 1;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px 4px 4px;
+  margin-left: -4px;
+  border-radius: var(--shape-sm);
+  transition: background-color var(--dur-3) var(--ease-standard);
+  cursor: pointer;
+}
+
+.brand:hover {
+  background: color-mix(in srgb, var(--md-on-surface) 5%, transparent);
+}
+
+.brand__name {
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.topbar__spacer {
+  flex: 1;
+}
+
+/* ---------- corner marks ---------- */
+.corner-mark {
+  position: fixed;
+  bottom: 24px;
+  z-index: 30;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  color: var(--md-outline);
+  opacity: 0.55;
+  pointer-events: none;
+  user-select: none;
+}
+
+.corner-mark--bl {
+  left: 30px;
+}
+
+.corner-mark--br {
+  right: 30px;
+}
+
+/* ---------- main ---------- */
+.main {
+  min-height: 100vh;
+  padding: 0 30px;
+}
+
+.screen {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.screen[hidden],
+.compose[hidden],
+.reading[hidden] {
+  display: none !important;
+}
+
+/* ---------- compose ---------- */
+.screen--compose {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 130px 0 110px;
+}
+
+.compose {
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+.screen--compose.is-leaving {
+  opacity: 0;
+  transform: translateY(-14px);
+  transition:
+    opacity 380ms var(--ease-emphasized-accel),
+    transform 380ms var(--ease-emphasized-accel);
+}
+
+/* ---------- doc ---------- */
+.screen--doc {
+  max-width: 780px;
+  padding: 140px 0 150px;
+}
+
+.doc {
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+.doc__head {
+  margin-bottom: 64px;
+}
+
+.reading {
+  width: 100%;
+  max-width: 700px;
+  margin: 0 auto;
+}
+
+/* ---------- right edge progress ---------- */
+.doc-progress {
+  position: fixed;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 200px;
+  background: var(--md-outline-variant);
+  opacity: 0;
+  transition: opacity var(--dur-6) var(--ease-standard);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.doc-progress.is-on {
+  opacity: 1;
+}
+
+.doc-progress span {
+  display: block;
+  width: 100%;
+  height: 0%;
+  background: var(--md-primary);
+  transition: height 120ms linear;
+}
+
+@media (max-width: 1180px) {
+  .doc-progress {
+    display: none;
+  }
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 900px) {
+  .corner-mark {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    padding: 0 18px;
+    height: 58px;
+  }
+  .main {
+    padding: 0 20px;
+  }
+  .screen--compose {
+    padding: 100px 0 80px;
+  }
+  .screen--doc {
+    padding: 104px 0 110px;
+  }
+  .doc__head {
+    margin-bottom: 60px;
+  }
+}

@@ -1,0 +1,393 @@
+/* ============================================================
+   motion · 编辑排版式动效：线生长、字浮现、行级联
+   ============================================================ */
+
+/* ---------- 通用上浮 ---------- */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 760ms var(--ease-emphasized-decel),
+    transform 760ms var(--ease-emphasized-decel);
+}
+
+[data-reveal].is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 逐字浮现（带模糊消散）---------- */
+.word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.4em);
+  filter: blur(6px);
+  transition:
+    opacity 640ms var(--ease-emphasized-decel),
+    transform 640ms var(--ease-emphasized-decel),
+    filter 640ms var(--ease-emphasized-decel);
+  transition-delay: calc(var(--i, 0) * 42ms);
+}
+
+.word.is-in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* ---------- 区块分隔线生长 ---------- */
+.sec__bar::after {
+  transform: scaleX(0);
+  transition: transform 860ms var(--ease-emphasized-decel);
+  transition-delay: 120ms;
+}
+
+.sec.is-in .sec__bar::after {
+  transform: scaleX(1);
+}
+
+.sec__num,
+.sec__name {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition:
+    opacity 520ms var(--ease-emphasized-decel),
+    transform 520ms var(--ease-emphasized-decel);
+}
+
+.sec.is-in .sec__num {
+  opacity: 1;
+  transform: none;
+}
+
+.sec.is-in .sec__name {
+  opacity: 1;
+  transform: none;
+  transition-delay: 70ms;
+}
+
+/* ---------- 行级联（硬门槛）---------- */
+[data-row] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 560ms var(--ease-emphasized-decel),
+    transform 560ms var(--ease-emphasized-decel);
+  transition-delay: calc(var(--i, 0) * 80ms);
+}
+
+.rows.is-in [data-row] {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 黑话行 ---------- */
+[data-jargon] {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 520ms var(--ease-emphasized-decel),
+    transform 520ms var(--ease-emphasized-decel);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+
+.jargon.is-in [data-jargon] {
+  opacity: 1;
+  transform: none;
+}
+
+/* 划线从左向右爬过去，比整行淡入更有"批注"感 */
+.jargon__raw::after {
+  transition-delay: calc(var(--i, 0) * 90ms + 320ms);
+}
+
+/* ---------- 标签 ---------- */
+.tagline .tag {
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 520ms var(--ease-emphasized-decel),
+    transform 520ms var(--ease-overshoot);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+.tagline.is-in .tag {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 差距清单 ---------- */
+[data-gap] {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition:
+    opacity 460ms var(--ease-emphasized-decel),
+    transform 460ms var(--ease-emphasized-decel);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+.gaps.is-in [data-gap] {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 面试题 ---------- */
+.qa__item {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 520ms var(--ease-emphasized-decel),
+    transform 520ms var(--ease-emphasized-decel);
+  transition-delay: calc(var(--i, 0) * 65ms);
+}
+
+.qa.is-in .qa__item {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- 输入框聚焦：底线换成一条从中心展开的线 ---------- */
+.compose {
+  position: relative;
+}
+
+.compose::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 62px;
+  height: 1px;
+  width: 100%;
+  background: var(--md-primary);
+  transform: scaleX(0);
+  transform-origin: 50% 50%;
+  transition: transform 520ms var(--ease-emphasized);
+  pointer-events: none;
+}
+
+.compose.is-focus::after {
+  transform: scaleX(1);
+}
+
+.compose__foot,
+.compose__file {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 磁吸按钮 ---------- */
+.magnetic {
+  will-change: transform;
+  transition:
+    transform var(--dur-4) var(--ease-emphasized),
+    background-color var(--dur-3) var(--ease-standard),
+    box-shadow var(--dur-3) var(--ease-standard);
+}
+
+.magnetic.is-pulling {
+  transition: transform 90ms linear;
+}
+
+
+/* ---------- 首页入场编排 ---------- */
+.screen--compose .compose__label,
+.screen--compose .compose__field,
+.screen--compose .compose__foot {
+  opacity: 0;
+  transform: translateY(14px);
+}
+
+.screen--compose.is-ready .compose__label {
+  animation: rise-in 620ms var(--ease-emphasized-decel) 90ms forwards;
+}
+.screen--compose.is-ready .compose__field {
+  animation: rise-in 760ms var(--ease-emphasized-decel) 190ms forwards;
+}
+.screen--compose.is-ready .compose__foot {
+  animation: rise-in 640ms var(--ease-emphasized-decel) 380ms forwards;
+}
+
+@keyframes rise-in {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 光斑呼吸 ---------- */
+.ambient__blob {
+  animation: blob-breathe 9s ease-in-out infinite alternate;
+}
+
+.ambient__blob--b {
+  animation-duration: 12s;
+  animation-delay: -3s;
+}
+
+@keyframes blob-breathe {
+  from { opacity: 0.78; }
+  to { opacity: 1; }
+}
+
+/* ---------- 按钮里的箭头会走 ---------- */
+.pill-btn svg {
+  transition: transform var(--dur-4) var(--ease-emphasized);
+}
+
+.pill-btn:hover svg {
+  transform: translateX(3px);
+}
+
+/* ---------- 字数变化弹一下 ---------- */
+.compose__hint.pop {
+  animation: num-pop 380ms var(--ease-overshoot);
+  display: inline-block;
+}
+
+/* ---------- 聚焦时输入区浮一层柔光 ---------- */
+.compose__field::before {
+  content: "";
+  position: absolute;
+  inset: -20px -24px -6px;
+  border-radius: 18px;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    color-mix(in srgb, var(--md-primary) 11%, transparent),
+    transparent 72%
+  );
+  opacity: 0;
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity var(--dur-7) var(--ease-standard);
+}
+
+.compose.is-focus .compose__field::before {
+  opacity: 1;
+}
+
+/* ---------- 数字 ---------- */
+.num-pop {
+  animation: num-pop 620ms var(--ease-overshoot) both;
+}
+
+@keyframes num-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- 文档进场 ---------- */
+.screen--doc.is-in {
+  animation: doc-enter 640ms var(--ease-emphasized-decel) both;
+}
+
+/* ---------- loader 退场遮罩 ---------- */
+@keyframes wipe-up {
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+/* ---------- reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  [data-reveal],
+  .word,
+  [data-row],
+  [data-jargon],
+  .tagline .tag,
+  [data-gap],
+  .qa__item,
+  .sec__num,
+  .sec__name {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
+
+  .sec__bar::after {
+    transform: scaleX(1) !important;
+  }
+}
+
+/* ============================================================
+   static mode（截图 / 无 JS 兜底）
+   ============================================================ */
+html.is-static .loader {
+  display: none !important;
+}
+
+/* headless 下 transition 也不推进，静态模式全部关掉 */
+html.is-static *,
+html.is-static *::before,
+html.is-static *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+html.is-static [data-reveal],
+html.is-static .word,
+html.is-static [data-row],
+html.is-static [data-jargon],
+html.is-static .tagline .tag,
+html.is-static [data-gap],
+html.is-static .qa__item,
+html.is-static .sec__num,
+html.is-static .sec__name {
+  opacity: 1 !important;
+  transform: none !important;
+  filter: none !important;
+  transition: none !important;
+}
+
+html.is-static .sec__bar::after {
+  transform: scaleX(1) !important;
+  transition: none !important;
+}
+
+html.is-static .jargon__raw::after {
+  width: 100% !important;
+  transition: none !important;
+}
+
+html.is-static .marker {
+  background-size: 100% 0.58em !important;
+  transition: none !important;
+}
+
+html.is-static .gap.is-can .gap__mark {
+  background: var(--md-primary);
+  box-shadow: inset 0 0 0 1.2px transparent;
+}
+
+html.is-static .gap.is-can .gap__mark svg {
+  stroke-dashoffset: 0;
+}
+
+html.is-static .stream-caret {
+  display: none;
+}
+
+html.is-static .screen--compose .compose__label,
+html.is-static .screen--compose .compose__field,
+html.is-static .screen--compose .compose__foot {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+html.is-static .compose__rule::after {
+  display: none;
+}
