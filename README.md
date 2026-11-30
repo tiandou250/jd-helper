@@ -1,6 +1,11 @@
-# 岗位透镜 · 预览版 v3
+# 岗位透镜
 
 把岗位描述粘进来，翻译成人话，看差距，猜面试。单页纯静态，零后端。
+
+**线上**：<https://tiandou250.github.io/jd-helper/>
+**仓库**：<https://github.com/tiandou250/jd-helper>
+
+> 发布分支是 `gh-pages`。改完代码要 `git push origin main` **和** `git push origin main:gh-pages`，线上才会更新。
 
 ---
 
