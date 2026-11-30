@@ -24,9 +24,16 @@
     var barEl = $('#bootBar');
     var loader = $('#loader');
     var DUR = 1600;
-    var start = performance.now();
+    var done = false;
+
+    var composeEl = $('.screen--compose');
+    function startCompose() {
+      if (composeEl) composeEl.classList.add('is-ready');
+    }
 
     function finish() {
+      if (done) return;
+      done = true;
       if (loader) loader.classList.add('is-done');
       setTimeout(function () {
         if (loader) loader.style.display = 'none';
@@ -34,29 +41,30 @@
       setTimeout(startCompose, 260);
     }
 
-    var compose = $('.screen--compose');
-    function startCompose() {
-      if (compose) compose.classList.add('is-ready');
-    }
+    // 无论发生什么，4 秒后一定放行，绝不让加载层卡死
+    setTimeout(finish, 4000);
 
     if (params.has('skipboot')) {
       if (countEl) countEl.textContent = '100';
       if (barEl) barEl.style.width = '100%';
       finish();
-      startCompose();
       return;
     }
 
-    function frame(now) {
-      var p = Math.min(1, (now - start) / DUR);
-      var eased = 1 - Math.pow(1 - p, 3);
-      var v = Math.round(eased * 100);
-      if (countEl) countEl.textContent = v;
-      if (barEl) barEl.style.width = v + '%';
-      if (p < 1) requestAnimationFrame(frame);
-      else finish();
-    }
-    requestAnimationFrame(frame);
+    // setInterval 而不是 rAF：后台标签页和低端设备上 rAF 会被节流甚至暂停
+    var step = 100 / (DUR / 16);
+    var v = 0;
+    var timer = setInterval(function () {
+      v = Math.min(100, v + step);
+      var eased = 1 - Math.pow(1 - v / 100, 2.2);
+      var shown = Math.round(eased * 100);
+      if (countEl) countEl.textContent = shown;
+      if (barEl) barEl.style.width = shown + '%';
+      if (v >= 100) {
+        clearInterval(timer);
+        finish();
+      }
+    }, 16);
   }
 
   /* ---------------- ambient ---------------- */
