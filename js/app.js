@@ -13,6 +13,7 @@
     busy: false,
     resume: '',
     provider: 'deepseek',
+    vendor: 'deepseek',
     lastJd: '',
     lastData: null,
     abort: null
@@ -359,9 +360,12 @@
 
     state.abort = new AbortController();
 
+    var runCfg = S.getConfig();
     window.API.stream({
-      provider: state.provider,
+      provider: runCfg.provider || 'deepseek',
       key: key,
+      baseUrl: runCfg.baseUrl,
+      model: runCfg.model,
       messages: built.messages,
       signal: state.abort.signal,
       onDelta: function (chunk, full) {
@@ -468,15 +472,51 @@
   }
 
   /* ---------------- settings ---------------- */
+  function maskKey(k) {
+    k = String(k || '');
+    if (!k) return '';
+    if (k.length <= 8) return '••••';
+    return k.slice(0, 3) + '••••••' + k.slice(-4);
+  }
+
+  function savedKey() {
+    return S.getConfig().apiKey || window.__JD_KEY__ || '';
+  }
+
+  function keyFromFile() {
+    return !S.getConfig().apiKey && !!window.__JD_KEY__;
+  }
+
+  function renderKeyMeta(k) {
+    var meta = $('#keyMeta');
+    var txt = $('#keyMetaText');
+    if (!meta || !txt) return;
+    if (!k) { meta.hidden = true; return; }
+    meta.hidden = false;
+    txt.textContent = (keyFromFile() ? '来自本地密钥文件 · 尾号 ' : '已保存在本机 · 尾号 ') + k.slice(-4);
+  }
+
   function openSheet() {
     var cfg = S.getConfig();
+    state.vendor = cfg.provider && cfg.provider !== 'custom' ? cfg.provider : 'deepseek';
     state.provider = cfg.provider || 'deepseek';
-    $('#inpKey').value = cfg.apiKey || window.API.resolveKey(cfg) || '';
-    $('#inpKey').type = 'password';
+
+    // 绝不把明文 Key 回填进输入框，只在占位符里显示尾号
+    var inp = $('#inpKey');
+    inp.value = '';
+    inp.type = 'password';
     $('#btnEye').textContent = '显示';
+
+    var k = savedKey();
+    inp.placeholder = k ? maskKey(k) : 'sk-…';
+    renderKeyMeta(k);
+
+    var preset = window.API.PROVIDERS[state.vendor] || {};
+    $('#inpUrl').value = cfg.baseUrl || preset.base || '';
+    $('#inpModel').value = cfg.model || preset.model || '';
+
     syncProvider();
-    syncStatus($('#inpKey').value.trim());
-    updateModelHint();
+    syncStatus();
     $('#sheet').classList.add('is-open');
     $('#sheetScrim').classList.add('is-open');
   }
@@ -492,27 +532,33 @@
     });
   }
 
-  function syncStatus(key) {
+  function syncStatus(typed) {
     var strip = $('#statusStrip');
     var title = $('#statusTitle');
     var sub = $('#statusSub');
     if (!strip) return;
-    var ready = !!(key && key.length > 8);
+    var k = typed || savedKey();
+    var ready = !!(k && k.length > 8);
     strip.classList.toggle('is-ready', ready);
     if (title) title.textContent = ready ? '已接入 ' + window.API.labelOf(state.provider) : '未接入模型';
     if (sub) {
       if (ready) {
-        var local = !S.getConfig().apiKey && window.__JD_KEY__;
-        sub.textContent = local ? '用的是本地密钥文件' : '点「测试连接」确认可用';
+        sub.textContent = keyFromFile() ? '用的是本地密钥文件' : '点「测试连接」确认可用';
       } else {
         sub.textContent = '填一个 API Key 就能开始';
       }
     }
   }
 
-  function updateModelHint() {
-    var hint = $('#modelHint');
-    if (hint) hint.textContent = window.API.modelOf(state.provider);
+  // 地址或模型被改动 → 自动切到「自定义」
+  function markCustom() {
+    var bu = $('#inpUrl').value.trim().replace(/\/+$/, '');
+    var mo = $('#inpModel').value.trim();
+    var preset = window.API.PROVIDERS[state.vendor] || {};
+    var same = bu === String(preset.base || '').replace(/\/+$/, '') && mo === String(preset.model || '');
+    state.provider = same ? state.vendor : 'custom';
+    syncProvider();
+    syncStatus();
   }
 
   function initSettings() {
@@ -524,11 +570,27 @@
     $('#providerSeg').addEventListener('click', function (e) {
       var btn = e.target.closest('.seg__btn');
       if (!btn) return;
-      state.provider = btn.dataset.v;
+      var v = btn.dataset.v;
+
+      if (v === 'custom') {
+        state.provider = 'custom';
+        syncProvider();
+        syncStatus();
+        $('#inpUrl').focus();
+        return;
+      }
+
+      state.vendor = v;
+      state.provider = v;
+      var preset = window.API.PROVIDERS[v] || {};
+      $('#inpUrl').value = preset.base || '';
+      $('#inpModel').value = preset.model || '';
       syncProvider();
-      updateModelHint();
-      syncStatus($('#inpKey').value.trim());
+      syncStatus();
     });
+
+    $('#inpUrl').addEventListener('input', markCustom);
+    $('#inpModel').addEventListener('input', markCustom);
 
     $('#themeSeg').addEventListener('click', function (e) {
       var btn = e.target.closest('.seg__btn');
@@ -544,17 +606,35 @@
     });
 
     $('#inpKey').addEventListener('input', function () {
+      renderKeyMeta(this.value.trim() || savedKey());
       syncStatus(this.value.trim());
     });
 
+    $('#btnClearKey').addEventListener('click', function () {
+      var cfg = S.getConfig();
+      cfg.apiKey = '';
+      S.saveConfig(cfg);
+      $('#inpKey').value = '';
+      $('#inpKey').placeholder = 'sk-…';
+      renderKeyMeta('');
+      syncStatus('');
+      M.toast(keyFromFile() ? '本机记录已清，但 js/local-key.js 里还有一个' : '已清除');
+    });
+
     $('#btnTest').addEventListener('click', function () {
-      var key = $('#inpKey').value.trim();
+      var typed = $('#inpKey').value.trim();
+      var key = typed || savedKey();
       if (!key) { M.toast('先填 Key'); return; }
       var btn = this;
       btn.textContent = '测试中';
       btn.disabled = true;
 
-      window.API.test(state.provider, key).then(function (r) {
+      window.API.test({
+        provider: state.provider,
+        key: key,
+        baseUrl: $('#inpUrl').value.trim(),
+        model: $('#inpModel').value.trim()
+      }).then(function (r) {
         btn.textContent = '测试连接';
         btn.disabled = false;
         M.toast('连上了 · ' + (r.model || ''));
@@ -569,11 +649,15 @@
 
     $('#btnSaveCfg').addEventListener('click', function () {
       var cfg = S.getConfig();
+      var typed = $('#inpKey').value.trim();
       cfg.provider = state.provider;
-      cfg.apiKey = $('#inpKey').value.trim();
+      cfg.baseUrl = $('#inpUrl').value.trim();
+      cfg.model = $('#inpModel').value.trim();
+      // 输入框空着就保留原来的 Key，不动
+      if (typed) cfg.apiKey = typed;
       S.saveConfig(cfg);
       closeSheet();
-      M.toast('已保存在这台设备上');
+      M.toast(typed ? '已保存在这台设备上' : '已保存');
     });
 
     $('#btnWipe').addEventListener('click', function () {
@@ -581,6 +665,9 @@
         try { localStorage.removeItem('jdlens.' + k); } catch (e) {}
       });
       state.resume = '';
+      $('#inpKey').value = '';
+      $('#inpKey').placeholder = 'sk-…';
+      renderKeyMeta('');
       syncStatus('');
       M.toast('本机数据已清除');
     });
@@ -867,7 +954,23 @@
       }, 900);
     }
     if (demo === 'settings') {
-      setTimeout(openSheet, 600);
+      setTimeout(function () {
+        openSheet();
+        if (params.has('probe')) {
+          document.title = JSON.stringify({
+            keyLen: $('#inpKey').value.length,
+            ph: $('#inpKey').placeholder,
+            url: $('#inpUrl').value,
+            model: $('#inpModel').value,
+            meta: $('#keyMeta').hidden ? '' : $('#keyMetaText').textContent,
+            provider: state.provider,
+            rects: ['#inpKey', '#inpUrl', '#inpModel'].map(function (sel) {
+              var r = $(sel).getBoundingClientRect();
+              return Math.round(r.width) + 'x' + Math.round(r.height);
+            })
+          });
+        }
+      }, 600);
     }
     if (demo === 'brand') {
       setTimeout(function () { $('#brandPop').classList.add('is-open'); }, 600);

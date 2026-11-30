@@ -1224,6 +1224,33 @@
   gap: 8px;
 }
 
+/* 已存密钥的状态行：只露尾号，不给明文 */
+.keymeta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 0.8125rem;
+  color: var(--md-on-surface-variant);
+}
+
+.keymeta__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--md-primary);
+  flex-shrink: 0;
+}
+
+.keymeta .txt-btn {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+
+.keymeta[hidden] {
+  display: none !important;
+}
+
 /* note */
 .note {
   font-size: 0.8125rem;

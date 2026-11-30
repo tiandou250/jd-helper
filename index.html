@@ -384,6 +384,7 @@
             <button class="seg__btn" data-v="dashscope">通义</button>
             <button class="seg__btn" data-v="moonshot">Kimi</button>
             <button class="seg__btn" data-v="openrouter">OpenRouter</button>
+            <button class="seg__btn" data-v="custom">自定义</button>
           </div>
         </div>
 
@@ -393,11 +394,25 @@
             <input class="input" type="password" id="inpKey" placeholder="sk-…" autocomplete="off" spellcheck="false">
             <button class="txt-btn" id="btnEye">显示</button>
           </div>
+          <div class="keymeta" id="keyMeta" hidden>
+            <span class="keymeta__dot"></span>
+            <span id="keyMetaText"></span>
+            <button class="txt-btn txt-btn--danger" id="btnClearKey">清除</button>
+          </div>
+        </div>
+
+        <div class="fld">
+          <label class="fld__k" for="inpUrl">接口地址</label>
+          <input class="input" id="inpUrl" spellcheck="false" autocomplete="off" placeholder="https://api.deepseek.com/v1">
+        </div>
+
+        <div class="fld">
+          <label class="fld__k" for="inpModel">模型名称</label>
+          <input class="input" id="inpModel" spellcheck="false" autocomplete="off" placeholder="deepseek-chat">
         </div>
 
         <div class="fld fld--inline">
-          <span class="fld__k">当前模型</span>
-          <span class="fld__v" id="modelHint">deepseek-chat</span>
+          <span class="fld__k">连通性</span>
           <button class="txt-btn" id="btnTest">测试连接</button>
         </div>
       </div>
@@ -422,6 +437,7 @@
       <div class="grp__body">
         <ol class="howto">
           <li><span>把岗位描述整段粘进输入区，格式乱没关系，会自动清洗。</span></li>
+          <li><span>第一次用先在设置里填 API Key，选服务商后地址和模型会自动带出来，也能自己改。</span></li>
           <li><span>点「解读」，先看一句话真相，再看硬门槛。</span></li>
           <li><span>硬门槛标「卡死」的，不满足基本不用投，别浪费时间。</span></li>
           <li><span>「黑话翻译」左边是原话，右边是它真正的意思。</span></li>
@@ -448,7 +464,7 @@
     <section class="grp">
       <h3 class="grp__h"><span>数据</span></h3>
       <div class="grp__body">
-        <p class="note">密钥、简历、解读记录只存在这台设备的浏览器里，不上传任何服务器。换设备或清缓存会丢失。</p>
+        <p class="note">解读、匹配、分享都在你的浏览器里完成，没有中间服务器。密钥不上传，但它是明文存在你本机的——任何能打开这台电脑的人都能读到，纯前端工具绕不开这一点。建议给这个 Key 单独设消费上限。</p>
         <div class="fld fld--inline">
           <span class="fld__k">清除本机数据</span>
           <button class="txt-btn txt-btn--danger" id="btnWipe">清除</button>

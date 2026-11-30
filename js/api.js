@@ -1,51 +1,72 @@
 /* ============================================================
    api · OpenAI 兼容协议的浏览器直连（SSE 流式）
    实测支持直连：DeepSeek / 硅基流动 / 通义 / Kimi / OpenRouter
+   也可以完全自定义 base + model
    ============================================================ */
 window.API = (function () {
 
+  // base 一律写到 /v1 为止，请求时再拼 /chat/completions
   var PROVIDERS = {
     deepseek: {
       label: 'DeepSeek',
-      url: 'https://api.deepseek.com/chat/completions',
+      base: 'https://api.deepseek.com/v1',
       model: 'deepseek-chat'
     },
     siliconflow: {
       label: '硅基流动',
-      url: 'https://api.siliconflow.cn/v1/chat/completions',
+      base: 'https://api.siliconflow.cn/v1',
       model: 'deepseek-ai/DeepSeek-V3'
     },
     dashscope: {
       label: '通义',
-      url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+      base: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
       model: 'qwen-plus'
     },
     moonshot: {
       label: 'Kimi',
-      url: 'https://api.moonshot.cn/v1/chat/completions',
+      base: 'https://api.moonshot.cn/v1',
       model: 'moonshot-v1-32k'
     },
     openrouter: {
       label: 'OpenRouter',
-      url: 'https://openrouter.ai/api/v1/chat/completions',
+      base: 'https://openrouter.ai/api/v1',
       model: 'deepseek/deepseek-chat'
+    },
+    custom: {
+      label: '自定义',
+      base: '',
+      model: ''
     }
   };
 
   // 调试用：?api=http://127.0.0.1:8899 可把请求指向本地模拟服务
   var override = new URLSearchParams(location.search).get('api');
 
-  function endpoint(provider) {
-    if (override) return override.replace(/\/+$/, '') + '/chat/completions';
-    return (PROVIDERS[provider] || PROVIDERS.deepseek).url;
+  function preset(provider) {
+    return PROVIDERS[provider] || PROVIDERS.deepseek;
   }
 
-  function modelOf(provider) {
-    return (PROVIDERS[provider] || PROVIDERS.deepseek).model;
+  function baseOf(provider, cfg) {
+    if (override) return override.replace(/\/+$/, '');
+    if (cfg && cfg.baseUrl) return String(cfg.baseUrl).trim().replace(/\/+$/, '');
+    return preset(provider).base;
+  }
+
+  function modelOf(provider, cfg) {
+    if (cfg && cfg.model) return String(cfg.model).trim();
+    return preset(provider).model;
   }
 
   function labelOf(provider) {
-    return (PROVIDERS[provider] || PROVIDERS.deepseek).label;
+    return preset(provider).label;
+  }
+
+  /* 用户可能填到 /v1，也可能把整条 /chat/completions 贴进来 */
+  function endpoint(provider, cfg) {
+    var b = baseOf(provider, cfg);
+    if (!b) throw ApiError('nourl', '先填接口地址');
+    if (/\/chat\/completions$/.test(b)) return b;
+    return b + '/chat/completions';
   }
 
   /* 密钥优先级：设置里存的 > 本地文件注入的 */
@@ -63,12 +84,13 @@ window.API = (function () {
 
   function friendly(status, body) {
     var b = String(body || '');
-    if (status === 401 || status === 403) return ApiError('auth', 'Key 无效或已过期，去设置里换一个');
+    if (status === 401 || status === 403) return ApiError('auth', 'Key 无效或已过期，换一个再试');
     if (status === 402) return ApiError('balance', '这个 Key 余额不足');
     if (status === 429) return ApiError('rate', '请求太频繁，等十几秒再试');
-    if (status === 404) return ApiError('model', '模型名不存在，检查服务商选对没有');
+    if (status === 404) return ApiError('model', '地址或模型名不对，检查这两项');
     if (/insufficient|balance|quota/i.test(b)) return ApiError('balance', '这个 Key 余额不足');
     if (/context length|too long|maximum context/i.test(b)) return ApiError('long', '粘的内容太长了，删掉无关部分再试');
+    if (/model.*not.*exist|invalid model|Unknown model/i.test(b)) return ApiError('model', '模型名不对，检查模型名称');
     if (status >= 500) return ApiError('server', '厂商服务端出错（' + status + '），等会儿再试');
     return ApiError('http', '请求失败（' + status + '）' + (b ? '：' + b.slice(0, 80) : ''));
   }
@@ -115,13 +137,14 @@ window.API = (function () {
 
   /**
    * 流式对话
-   * @param {object} o  { provider, key, messages, onDelta, signal, jsonMode }
-   * @returns {Promise<string>} 完整文本
+   * @param {object} o { provider, key, baseUrl, model, messages, onDelta, signal, jsonMode }
    */
   async function stream(o) {
     var provider = o.provider || 'deepseek';
     var key = o.key || resolveKey({});
     if (!key) throw ApiError('nokey', '还没填 API Key');
+
+    var url = endpoint(provider, { baseUrl: o.baseUrl });
 
     var payload = {
       model: o.model || modelOf(provider),
@@ -142,7 +165,7 @@ window.API = (function () {
     async function fire(useJson) {
       var body = Object.assign({}, payload);
       if (!useJson) delete body.response_format;
-      var res = await fetch(endpoint(provider), {
+      var res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -177,26 +200,30 @@ window.API = (function () {
     } catch (e) {
       if (e && e.name === 'AbortError') throw ApiError('timeout', '等了太久没响应，重试一次');
       if (e && e.kind) throw e;
-      throw ApiError('net', '连不上模型服务，检查网络（或 Clash 是否开着）');
+      throw ApiError('net', '连不上模型服务，检查网络或接口地址');
     } finally {
       clearTimeout(timer);
     }
   }
 
   /* ---------- 测试连接 ---------- */
-  async function test(provider, key) {
-    if (!key) throw ApiError('nokey', '先填 Key');
+  async function test(o) {
+    var provider = o.provider || 'deepseek';
+    if (!o.key) throw ApiError('nokey', '先填 Key');
+
+    var url = endpoint(provider, { baseUrl: o.baseUrl });
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+
     try {
-      var res = await fetch(endpoint(provider), {
+      var res = await fetch(url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + key
+          'Authorization': 'Bearer ' + o.key
         },
         body: JSON.stringify({
-          model: modelOf(provider),
+          model: o.model || modelOf(provider),
           messages: [{ role: 'user', content: '回一个字：好' }],
           max_tokens: 4,
           stream: false
@@ -209,14 +236,11 @@ window.API = (function () {
         throw friendly(res.status, t);
       }
       var j = await res.json();
-      return {
-        ok: true,
-        model: (j && j.model) || modelOf(provider)
-      };
+      return { ok: true, model: (j && j.model) || o.model || modelOf(provider) };
     } catch (e) {
-      if (e && e.name === 'AbortError') throw ApiError('timeout', '超时了，可能网络不通');
+      if (e && e.name === 'AbortError') throw ApiError('timeout', '超时了，地址可能不通');
       if (e && e.kind) throw e;
-      throw ApiError('net', '连不上，检查网络');
+      throw ApiError('net', '连不上，检查网络或接口地址');
     } finally {
       clearTimeout(timer);
     }
@@ -224,6 +248,7 @@ window.API = (function () {
 
   return {
     PROVIDERS: PROVIDERS,
+    baseOf: baseOf,
     endpoint: endpoint,
     modelOf: modelOf,
     labelOf: labelOf,
